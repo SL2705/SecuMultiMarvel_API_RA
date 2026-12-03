@@ -1,0 +1,7 @@
+node_modules/
+.env
+evidencias/
+documentos/
+old_program/
+HISTORIAL_PROGRESO.md
+*.log

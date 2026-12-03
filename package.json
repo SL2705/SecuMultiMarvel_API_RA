@@ -1,0 +1,24 @@
+{
+  "name": "secumultimarvel-api-ra",
+  "version": "1.0.0",
+  "description": "API REST del multiverso Marvel con OAuth, JWT y control de roles",
+  "type": "commonjs",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "test": "node tests/check.js"
+  },
+  "keywords": [
+    "express",
+    "jwt",
+    "oauth",
+    "marvel"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3"
+  }
+}
