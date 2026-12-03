@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S.H.I.E.L.D. | Consola del Multiverso</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div id="login-view" class="login-shell hidden">
+        <div class="login-card">
+            <p class="eyebrow">S.H.I.E.L.D. // CONTROL DE ACCESO</p>
+            <h1>Consola del Multiverso</h1>
+            <p class="login-copy">Autentícate con un proveedor externo para consultar el archivo de personajes y desplegar recursos en las misiones activas.</p>
+
+            <label class="field-label" for="login-role">Rol para la prueba</label>
+            <select id="login-role" class="select">
+                <option value="agente">Agente (solo lectura)</option>
+                <option value="director">Director (lectura y escritura)</option>
+            </select>
+
+            <div class="provider-list">
+                <a id="login-github" class="btn btn-provider" href="/auth/github?rol=agente">
+                    <span class="provider-mark">GH</span>
+                    Continuar con GitHub
+                </a>
+                <a id="login-google" class="btn btn-provider" href="/auth/google?rol=agente">
+                    <span class="provider-mark">G</span>
+                    Continuar con Google
+                </a>
+            </div>
+
+            <p class="hint">Callbacks registrados: <code>/auth/github/callback</code> y <code>/auth/google/callback</code> en <code>http://localhost:3000</code>.</p>
+            <p id="login-error" class="login-error hidden"></p>
+        </div>
+    </div>
+
+    <div id="app-view" class="app-shell hidden">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-mark">S</span>
+                <div>
+                    <p class="eyebrow">S.H.I.E.L.D. // MULTIVERSE OPS</p>
+                    <h1>Consola del Multiverso</h1>
+                </div>
+            </div>
+            <div class="session">
+                <div class="session-data">
+                    <span id="user-name" class="user-name">Operador</span>
+                    <span id="user-role" class="role-badge">agente</span>
+                </div>
+                <button id="logout" class="btn btn-ghost" type="button">Cerrar sesión</button>
+            </div>
+        </header>
+
+        <div id="demo-banner" class="banner hidden">
+            Sesión de demostración: no hay credenciales OAuth configuradas en el servidor. El JWT se emitió localmente para probar los roles.
+        </div>
+
+        <section class="hero">
+            <div>
+                <p class="eyebrow">ESTADO DEL ARCHIVO</p>
+                <h2>Recursos del multiverso</h2>
+                <p class="hero-copy">Consulta héroes, misiones y artefactos. Selecciona un destino y confirma el despliegue con tu token JWT.</p>
+            </div>
+            <div class="stats">
+                <div class="stat"><span id="stat-heroes">0</span><small>Héroes</small></div>
+                <div class="stat"><span id="stat-misiones">0</span><small>Misiones</small></div>
+                <div class="stat"><span id="stat-artefactos">0</span><small>Artefactos</small></div>
+            </div>
+        </section>
+
+        <nav class="tabs" aria-label="Secciones">
+            <button class="tab active" data-tab="heroes" type="button">Héroes</button>
+            <button class="tab" data-tab="misiones" type="button">Misiones</button>
+            <button class="tab" data-tab="artefactos" type="button">Artefactos</button>
+            <button class="tab" data-tab="diagnostico" type="button">Modo diagnóstico</button>
+        </nav>
+
+        <div class="layout">
+            <main class="content">
+                <section id="tab-heroes" class="tab-panel">
+                    <div id="grid-heroes" class="cards-grid"></div>
+                </section>
+
+                <section id="tab-misiones" class="tab-panel hidden">
+                    <div id="grid-misiones" class="cards-grid"></div>
+                </section>
+
+                <section id="tab-artefactos" class="tab-panel hidden">
+                    <div id="grid-artefactos" class="cards-grid"></div>
+                </section>
+
+                <section id="tab-diagnostico" class="tab-panel hidden">
+                    <div class="diag-grid">
+                        <article class="panel">
+                            <p class="eyebrow">TOKEN ACTIVO</p>
+                            <h3>JWT en memoria</h3>
+                            <p class="muted">Cabecera y payload decodificados. La firma no se muestra completa.</p>
+                            <div class="token-block">
+                                <h4>Header</h4>
+                                <pre id="jwt-header">{}</pre>
+                            </div>
+                            <div class="token-block">
+                                <h4>Payload</h4>
+                                <pre id="jwt-payload">{}</pre>
+                            </div>
+                            <p id="jwt-exp" class="muted"></p>
+                            <details class="raw-token">
+                                <summary>Ver token completo</summary>
+                                <pre id="jwt-raw"></pre>
+                            </details>
+                        </article>
+
+                        <article class="panel">
+                            <p class="eyebrow">PRUEBAS DE SEGURIDAD</p>
+                            <h3>Validación en vivo</h3>
+                            <p class="muted">Cada botón ejecuta una petición real contra la API y muestra el código HTTP y el cuerpo de la respuesta.</p>
+                            <div class="diag-actions">
+                                <button id="test-sin-token" class="btn btn-outline" type="button">Simular petición sin token</button>
+                                <button id="test-token-alterado" class="btn btn-outline" type="button">Simular token alterado</button>
+                                <button id="test-operacion" class="btn btn-outline" type="button">Probar operación protegida</button>
+                            </div>
+                            <div class="diag-output">
+                                <div class="diag-output-head">
+                                    <span id="diag-status" class="status-pill">Sin ejecutar</span>
+                                    <span id="diag-request" class="muted"></span>
+                                </div>
+                                <pre id="diag-body">Selecciona una prueba para ver la respuesta del servidor.</pre>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+            </main>
+
+            <aside class="deploy-panel">
+                <p class="eyebrow">PANEL DE DESPLIEGUE</p>
+                <h3>Misión destino</h3>
+                <p id="target-mission" class="target-mission">Sin misión seleccionada</p>
+
+                <div class="selection-group">
+                    <h4>Héroes <span id="count-heroes" class="counter">0</span></h4>
+                    <div id="selected-heroes" class="chips"><span class="muted">Ninguno</span></div>
+                </div>
+
+                <div class="selection-group">
+                    <h4>Artefactos <span id="count-artefactos" class="counter">0</span></h4>
+                    <div id="selected-artefactos" class="chips"><span class="muted">Ninguno</span></div>
+                </div>
+
+                <div class="deploy-total">
+                    <span>Elementos seleccionados</span>
+                    <strong id="total-seleccion">0</strong>
+                </div>
+
+                <button id="confirmar-despliegue" class="btn btn-primary" type="button" disabled>Confirmar Despliegue</button>
+                <p class="hint">Requiere rol director. Un agente recibe 403 Forbidden.</p>
+
+                <div id="deploy-result" class="deploy-result hidden">
+                    <span id="deploy-status" class="status-pill">200</span>
+                    <pre id="deploy-body"></pre>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
