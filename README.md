@@ -193,11 +193,3 @@ npm test
 ```
 
 El script `tests/check.js` levanta la aplicación en un puerto temporal y verifica 55 casos: autenticación demo, roles, tokens alterados y expirados, CRUD de personajes, misiones y artefactos, filtros, ordenamiento, validaciones y códigos HTTP.
-
-## Documentación y evidencias
-
-Las capturas de las pruebas se guardan en `evidencias/` y el reporte técnico en `documentos/`. Ambas carpetas están excluidas del repositorio mediante `.gitignore`.
-
-## Repositorio
-
-https://github.com/SL2705/SecuMultiMarvel_API_RA
