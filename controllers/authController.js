@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 
 const PROVEEDORES = {
@@ -5,7 +6,7 @@ const PROVEEDORES = {
         etiqueta: 'GitHub',
         clientId: () => process.env.GITHUB_CLIENT_ID,
         clientSecret: () => process.env.GITHUB_CLIENT_SECRET,
-        callbackUrl: () => process.env.GITHUB_CALLBACK_URL || 'http://localhost:3000/auth/github/callback',
+        callbackEnv: () => process.env.GITHUB_CALLBACK_URL,
         authorizeUrl: 'https://github.com/login/oauth/authorize',
         tokenUrl: 'https://github.com/login/oauth/access_token',
         userUrl: 'https://api.github.com/user',
@@ -16,7 +17,7 @@ const PROVEEDORES = {
         etiqueta: 'Google',
         clientId: () => process.env.GOOGLE_CLIENT_ID,
         clientSecret: () => process.env.GOOGLE_CLIENT_SECRET,
-        callbackUrl: () => process.env.GOOGLE_CALLBACK_URL || 'http://localhost:3000/auth/google/callback',
+        callbackEnv: () => process.env.GOOGLE_CALLBACK_URL,
         authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
         tokenUrl: 'https://oauth2.googleapis.com/token',
         userUrl: 'https://www.googleapis.com/oauth2/v3/userinfo',
@@ -25,9 +26,24 @@ const PROVEEDORES = {
     }
 };
 
+// Los valores de la plantilla no deben activar un flujo OAuth real.
+const valorConfigurado = valor => {
+    const texto = String(valor || '').trim();
+    return texto !== '' && !/^(tu_|reemplaza_)/i.test(texto);
+};
+
 const configurado = proveedor => {
     const cfg = PROVEEDORES[proveedor];
-    return Boolean(cfg.clientId() && cfg.clientSecret());
+    return Boolean(valorConfigurado(cfg.clientId()) && valorConfigurado(cfg.clientSecret()));
+};
+
+const urlCallback = proveedor => {
+    const cfg = PROVEEDORES[proveedor];
+    if (valorConfigurado(cfg.callbackEnv())) {
+        return cfg.callbackEnv().trim();
+    }
+    const base = String(process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, '');
+    return `${base}/auth/${proveedor}/callback`;
 };
 
 const quiereJson = req => String(req.get('accept') || '').includes('application/json');
@@ -54,14 +70,15 @@ async function obtenerIdentidad(proveedor, code) {
         code,
         client_id: cfg.clientId(),
         client_secret: cfg.clientSecret(),
-        redirect_uri: cfg.callbackUrl(),
+        redirect_uri: urlCallback(proveedor),
         grant_type: 'authorization_code'
     });
 
     const respuestaToken = await fetch(cfg.tokenUrl, {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: parametros
+        body: parametros,
+        signal: AbortSignal.timeout(10000)
     });
     const datosToken = await respuestaToken.json();
 
@@ -75,7 +92,8 @@ async function obtenerIdentidad(proveedor, code) {
                 Authorization: `Bearer ${datosToken.access_token}`,
                 Accept: 'application/vnd.github+json',
                 'User-Agent': 'SecuMultiMarvel-API'
-            }
+            },
+            signal: AbortSignal.timeout(10000)
         });
         const perfil = await respuestaPerfil.json();
         if (!respuestaPerfil.ok || !perfil.id) {
@@ -88,7 +106,8 @@ async function obtenerIdentidad(proveedor, code) {
     }
 
     const respuestaPerfil = await fetch(cfg.userUrl, {
-        headers: { Authorization: `Bearer ${datosToken.access_token}` }
+        headers: { Authorization: `Bearer ${datosToken.access_token}` },
+        signal: AbortSignal.timeout(10000)
     });
     const perfil = await respuestaPerfil.json();
     if (!respuestaPerfil.ok || !perfil.sub) {
@@ -127,14 +146,19 @@ const iniciar = proveedor => (req, res) => {
     }
 
     const state = jwt.sign(
-        { rol, proveedor, tipo: 'oauth_state' },
+        {
+            rol,
+            proveedor,
+            tipo: 'oauth_state',
+            nonce: crypto.randomBytes(16).toString('hex')
+        },
         process.env.SECRET_KEY,
         { expiresIn: '10m' }
     );
 
     const parametros = new URLSearchParams({
         client_id: cfg.clientId(),
-        redirect_uri: cfg.callbackUrl(),
+        redirect_uri: urlCallback(proveedor),
         scope: cfg.scope,
         state,
         ...cfg.extras
@@ -194,4 +218,16 @@ const perfil = (req, res) => {
     res.status(200).json({ ok: true, data: req.usuario });
 };
 
-module.exports = { iniciar, callback, perfil };
+const proveedores = (req, res) => {
+    res.status(200).json({
+        ok: true,
+        data: Object.entries(PROVEEDORES).map(([id, cfg]) => ({
+            id,
+            etiqueta: cfg.etiqueta,
+            configurado: configurado(id),
+            callback: urlCallback(id)
+        }))
+    });
+};
+
+module.exports = { iniciar, callback, perfil, proveedores };

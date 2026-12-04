@@ -65,10 +65,11 @@ El archivo `.env` no se versiona. `.env.example` contiene la plantilla.
 | `SECRET_KEY` | Clave usada para firmar y verificar los JWT. Debe ser larga y aleatoria. |
 | `GITHUB_CLIENT_ID` | Client ID de la OAuth App de GitHub. |
 | `GITHUB_CLIENT_SECRET` | Client Secret de la OAuth App de GitHub. |
-| `GITHUB_CALLBACK_URL` | URL de retorno de GitHub. |
+| `GITHUB_CALLBACK_URL` | URL de retorno de GitHub. Debe coincidir exactamente con la registrada. |
 | `GOOGLE_CLIENT_ID` | Client ID de la aplicación de Google Cloud. |
 | `GOOGLE_CLIENT_SECRET` | Client Secret de la aplicación de Google Cloud. |
-| `GOOGLE_CALLBACK_URL` | URL de retorno de Google. |
+| `GOOGLE_CALLBACK_URL` | URL de retorno de Google. Debe coincidir exactamente con la registrada. |
+| `BASE_URL` | Origen público del servicio. Se usa para construir los callbacks si no se define una URL específica. |
 | `ALLOW_DEMO_LOGIN` | Permite emitir un JWT local cuando no hay credenciales OAuth. Solo para desarrollo. |
 
 ## Configuración de OAuth
@@ -82,6 +83,8 @@ El archivo `.env` no se versiona. `.env.example` contiene la plantilla.
 3. Copiar el Client ID y el Client Secret en `GITHUB_CLIENT_ID` y `GITHUB_CLIENT_SECRET`.
 4. Mantener `GITHUB_CALLBACK_URL=http://localhost:3000/auth/github/callback`.
 
+GitHub solo admite una URL de callback por OAuth App. Si se abre la aplicación desde `http://127.0.0.1:3000`, hay que registrar esa variante o cambiar `GITHUB_CALLBACK_URL` para que coincida exactamente. La URL enviada al proveedor se toma de `GITHUB_CALLBACK_URL`; si está vacía, se construye con `BASE_URL`.
+
 ### Google
 
 1. Entrar a Google Cloud Console y crear un proyecto.
@@ -93,6 +96,8 @@ El archivo `.env` no se versiona. `.env.example` contiene la plantilla.
 5. Copiar el Client ID y el Client Secret en `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
 6. Mantener `GOOGLE_CALLBACK_URL=http://localhost:3000/auth/google/callback`.
 
+Google permite agregar varias URI de redirección, pero la que llega al servidor debe estar registrada. El endpoint `GET /auth/proveedores` devuelve la URL de callback que el servidor está usando y si cada proveedor tiene credenciales válidas. Es útil para comparar ese valor con el registrado en GitHub o Google Cloud Console antes de probar el inicio de sesión.
+
 ### Modo de demostración
 
 Si `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID` o `GOOGLE_CLIENT_SECRET` están vacíos y `ALLOW_DEMO_LOGIN=true`, los endpoints `/auth/github` y `/auth/google` emiten un JWT local con el rol solicitado. Este modo permite probar la interfaz y los roles sin credenciales externas. En producción se debe configurar OAuth real y cambiar `ALLOW_DEMO_LOGIN` a `false`.
@@ -100,7 +105,7 @@ Si `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID` o `GOOGLE_CLIE
 ## Flujo de autenticación
 
 1. El cliente entra a `GET /auth/github?rol=director` o `GET /auth/google?rol=agente`.
-2. El servidor crea un `state` firmado con el rol solicitado y redirige al proveedor.
+2. El servidor crea un `state` firmado con el rol solicitado y un nonce, y redirige al proveedor con la `redirect_uri` configurada.
 3. El proveedor devuelve el código a `/auth/github/callback` o `/auth/google/callback`.
 4. El servidor valida el `state`, intercambia el código por un access token y consulta el perfil.
 5. Se firma un JWT con `SECRET_KEY`, expiración de una hora y el payload `{ id, usuario, proveedor, rol }`.
@@ -193,3 +198,9 @@ npm test
 ```
 
 El script `tests/check.js` levanta la aplicación en un puerto temporal y verifica 55 casos: autenticación demo, roles, tokens alterados y expirados, CRUD de personajes, misiones y artefactos, filtros, ordenamiento, validaciones y códigos HTTP.
+
+```bash
+npm run test:oauth
+```
+
+El script `tests/oauth.test.js` verifica 14 casos del flujo OAuth con proveedores simulados: URL de autorización, callback exacto, scopes, state firmado, identidad y rol del JWT, rechazo de state cruzado y detección de credenciales de plantilla.

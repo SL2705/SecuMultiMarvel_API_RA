@@ -146,27 +146,25 @@ function renderHeroes() {
     contenedor.innerHTML = state.personajes.map(personaje => {
         const seleccionado = state.seleccion.heroes.has(personaje.id);
         return `
-            <article class="card ${seleccionado ? 'selected' : ''}">
-                <div class="card-head">
-                    <div>
-                        <span class="card-id">HERO-${pad(personaje.id)}</span>
-                        <p class="card-title">${esc(personaje.alias)}</p>
-                        <p class="card-subtitle">${esc(personaje.nombre)}</p>
-                    </div>
-                    <span class="tag">${personaje.vivo ? 'Activo' : 'Inactivo'}</span>
+            <article class="record ${seleccionado ? 'is-selected' : ''}">
+                <span class="record-id">H-${pad(personaje.id)}</span>
+                <div class="record-main">
+                    <strong>${esc(personaje.alias)}</strong>
+                    <span>${esc(personaje.nombre)}</span>
                 </div>
-                <div class="card-meta">
+                <div class="record-meta">
                     <span class="tag">${esc(personaje.equipo)}</span>
                     ${personaje.universo ? `<span class="tag">${esc(personaje.universo)}</span>` : ''}
                 </div>
-                <div>
+                <div class="record-meter">
                     <div class="meter"><span style="width: ${Number(personaje.nivelPoder)}%"></span></div>
-                    <div class="card-footer">
-                        <span class="power-label">Poder <strong>${personaje.nivelPoder}</strong></span>
-                        <button class="card-btn" data-action="toggle-heroe" data-id="${personaje.id}" type="button">
-                            ${seleccionado ? 'Quitar' : 'Seleccionar'}
-                        </button>
-                    </div>
+                    <small>Poder ${personaje.nivelPoder}</small>
+                </div>
+                <div class="record-action">
+                    <span class="tag ${personaje.vivo ? 'ok' : 'off'}">${personaje.vivo ? 'Activo' : 'Inactivo'}</span>
+                    <button class="record-btn" data-action="toggle-heroe" data-id="${personaje.id}" type="button">
+                        ${seleccionado ? 'Quitar' : 'Seleccionar'}
+                    </button>
                 </div>
             </article>
         `;
@@ -184,24 +182,22 @@ function renderMisiones() {
         const destino = state.misionDestino === mision.id;
         const riesgo = String(mision.nivelRiesgo).toLowerCase();
         return `
-            <article class="card ${destino ? 'selected' : ''}">
-                <div class="card-head">
-                    <div>
-                        <span class="card-id">MISION-${pad(mision.id)}</span>
-                        <p class="card-title">${esc(mision.titulo)}</p>
-                        <p class="card-subtitle">${esc(mision.universo)}</p>
-                    </div>
+            <article class="record ${destino ? 'is-selected' : ''}">
+                <span class="record-id">M-${pad(mision.id)}</span>
+                <div class="record-main">
+                    <strong>${esc(mision.titulo)}</strong>
+                    <span>${esc(mision.universo)}</span>
+                </div>
+                <div class="record-meta">
                     <span class="tag risk-${riesgo}">${esc(mision.nivelRiesgo)}</span>
-                </div>
-                <div class="card-meta">
                     <span class="tag state">${esc(mision.estado)}</span>
-                    <span class="tag">${mision.heroesAsignados.length} héroes</span>
-                    <span class="tag">${mision.artefactosAsignados.length} artefactos</span>
                 </div>
-                <div class="card-footer">
-                    <span class="power-label">Destino de despliegue</span>
-                    <button class="card-btn ${destino ? 'target' : ''}" data-action="fijar-mision" data-id="${mision.id}" type="button">
-                        ${destino ? 'Seleccionada' : 'Fijar destino'}
+                <div class="record-meter">
+                    <small>${mision.heroesAsignados.length} héroes / ${mision.artefactosAsignados.length} artefactos</small>
+                </div>
+                <div class="record-action">
+                    <button class="record-btn ${destino ? 'target' : ''}" data-action="fijar-mision" data-id="${mision.id}" type="button">
+                        ${destino ? 'Destino fijado' : 'Fijar destino'}
                     </button>
                 </div>
             </article>
@@ -219,26 +215,25 @@ function renderArtefactos() {
     contenedor.innerHTML = state.artefactos.map(artefacto => {
         const seleccionado = state.seleccion.artefactos.has(artefacto.id);
         return `
-            <article class="card ${seleccionado ? 'selected' : ''}">
-                <div class="card-head">
-                    <div>
-                        <span class="card-id">ART-${pad(artefacto.id)}</span>
-                        <p class="card-title">${esc(artefacto.nombre)}</p>
-                        <p class="card-subtitle">${esc(artefacto.origen)}</p>
-                    </div>
-                    <span class="tag">${artefacto.disponible ? 'Disponible' : 'Resguardado'}</span>
+            <article class="record ${seleccionado ? 'is-selected' : ''}">
+                <span class="record-id">A-${pad(artefacto.id)}</span>
+                <div class="record-main">
+                    <strong>${esc(artefacto.nombre)}</strong>
+                    <span>${esc(artefacto.origen)}</span>
                 </div>
-                <div class="card-meta">
+                <div class="record-meta">
+                    <span class="tag">${artefacto.disponible ? 'Disponible' : 'Resguardado'}</span>
                     <span class="tag">Portador: ${artefacto.portadorId === null ? 'sin asignar' : `#${artefacto.portadorId}`}</span>
                 </div>
-                <div>
+                <div class="record-meter">
                     <div class="meter"><span style="width: ${Number(artefacto.nivelAmenaza)}%"></span></div>
-                    <div class="card-footer">
-                        <span class="power-label">Amenaza <strong>${artefacto.nivelAmenaza}</strong></span>
-                        <button class="card-btn" data-action="toggle-artefacto" data-id="${artefacto.id}" type="button">
-                            ${seleccionado ? 'Quitar' : 'Seleccionar'}
-                        </button>
-                    </div>
+                    <small>Amenaza ${artefacto.nivelAmenaza}</small>
+                </div>
+                <div class="record-action">
+                    <span class="tag ${artefacto.disponible ? 'ok' : 'off'}">${artefacto.disponible ? 'En línea' : 'Reserva'}</span>
+                    <button class="record-btn" data-action="toggle-artefacto" data-id="${artefacto.id}" type="button">
+                        ${seleccionado ? 'Quitar' : 'Seleccionar'}
+                    </button>
                 </div>
             </article>
         `;
