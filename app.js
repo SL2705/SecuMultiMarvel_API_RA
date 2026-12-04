@@ -15,9 +15,14 @@ const artefactosRoutes = require('./routes/artefactos');
 const { responderError } = require('./utils/http');
 
 const app = express();
+const VERSION_SERVICIO = '1.1.0';
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use((req, res, next) => {
+    res.set('X-Service-Version', VERSION_SERVICIO);
+    next();
+});
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -28,6 +33,16 @@ app.use('/api/artefactos', artefactosRoutes);
 
 app.get('/api/health', (req, res) => {
     res.status(200).json({ ok: true, servicio: 'SecuMultiMarvel_API_RA' });
+});
+
+app.get('/api/estado', (req, res) => {
+    res.status(200).json({
+        ok: true,
+        servicio: 'SecuMultiMarvel_API_RA',
+        versionServicio: VERSION_SERVICIO,
+        estado: 'operativo',
+        fecha: new Date().toISOString()
+    });
 });
 
 app.use((req, res, next) => {

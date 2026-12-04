@@ -1,6 +1,6 @@
 {
   "name": "secumultimarvel-api-ra",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "API REST del multiverso Marvel con OAuth, JWT y control de roles",
   "type": "commonjs",
   "main": "app.js",
@@ -8,7 +8,9 @@
     "start": "node app.js",
     "dev": "node --watch app.js",
     "test": "node tests/check.js",
-    "test:oauth": "node tests/oauth.test.js"
+    "test:oauth": "node tests/oauth.test.js",
+    "test:docker": "node tests/docker-integration.test.js",
+    "load:check": "node tests/load-check.js"
   },
   "keywords": [
     "express",

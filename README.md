@@ -34,9 +34,14 @@ SecuMultiMarvel_API_RA/
 │   ├── misiones.js
 │   └── personajes.js
 ├── tests/
-│   └── check.js
+│   ├── check.js
+│   ├── docker-integration.test.js
+│   ├── load-check.js
+│   └── oauth.test.js
 ├── utils/
 │   └── http.js
+├── Dockerfile
+├── .dockerignore
 ├── .env.example
 ├── .gitignore
 ├── package.json
@@ -204,3 +209,106 @@ npm run test:oauth
 ```
 
 El script `tests/oauth.test.js` verifica 14 casos del flujo OAuth con proveedores simulados: URL de autorización, callback exacto, scopes, state firmado, identidad y rol del JWT, rechazo de state cruzado y detección de credenciales de plantilla.
+
+## Docker
+
+La rama `despliegue-docker` contiene la configuración de contenedor. La imagen parte de `node:22-alpine`, instala solo dependencias de producción y ejecuta la aplicación con el usuario sin privilegios que incluye la imagen.
+
+### Construcción y ejecución
+
+```bash
+docker build -t secumultimarvel-api:v1.0 -t secumultimarvel-api:latest .
+docker run -d --name secumultimarvel-app --env-file .env -p 3000:3000 secumultimarvel-api:v1.0
+docker ps --filter name=secumultimarvel-app
+docker logs -f secumultimarvel-app
+```
+
+`--env-file .env` inyecta las variables en tiempo de ejecución. `-p 3000:3000` publica el puerto interno del contenedor en `http://localhost:3000`. El archivo `.env` no se versiona y debe crearse a partir de `.env.example`.
+
+El archivo `.dockerignore` excluye `.env`, `node_modules`, documentación, evidencias, historial de trabajo y archivos temporales del contexto de construcción. La imagen no contiene credenciales ni dependencias de desarrollo.
+
+### Endpoint de estado
+
+```bash
+curl http://localhost:3000/api/estado
+```
+
+```json
+{
+  "ok": true,
+  "servicio": "SecuMultiMarvel_API_RA",
+  "versionServicio": "1.1.0",
+  "estado": "operativo"
+}
+```
+
+Todas las respuestas incluyen la cabecera `X-Service-Version`. La versión permite comprobar qué imagen está atendiendo el puerto publicado.
+
+### Pruebas contra el contenedor
+
+```bash
+npm test
+npm run test:oauth
+npm run test:docker
+npm run load:check
+```
+
+`test:docker` usa `http://localhost:3000` y comprueba salud, JWT, 401 sin token, 401 con token alterado, 403 de agente, validaciones 400, 404 y CRUD de los tres recursos. La versión esperada se puede fijar con `EXPECT_VERSION`; por defecto es `1.1.0`.
+
+En PowerShell:
+
+```powershell
+$env:EXPECT_VERSION="1.0.0"; npm run test:docker
+```
+
+En Bash:
+
+```bash
+EXPECT_VERSION=1.0.0 npm run test:docker
+```
+
+`load:check` ejecuta 60 peticiones concurrentes mixtas, incluidas consultas válidas y rechazos 401/403, e informa el porcentaje de respuestas correctas, el tiempo promedio y el máximo. La revisión se completa con:
+
+```bash
+docker logs --tail 20 secumultimarvel-app
+docker stats --no-stream
+```
+
+### Reconstrucción controlada de v1.0 a v1.1
+
+El cambio de versión se limita a `VERSION_SERVICIO` en `app.js`. La versión se publica en `GET /api/estado` y en la cabecera `X-Service-Version`.
+
+```bash
+docker stop secumultimarvel-app
+docker rm secumultimarvel-app
+docker build -t secumultimarvel-api:v1.1 -t secumultimarvel-api:latest .
+docker run -d --name secumultimarvel-app --env-file .env -p 3000:3000 secumultimarvel-api:v1.1
+docker ps --filter name=secumultimarvel-app
+```
+
+La imagen `secumultimarvel-api:v1.0` permanece disponible para comparación. `latest` apunta a la versión más reciente. Después de reconstruir se repiten `npm test`, `npm run test:oauth` y `npm run test:docker` para confirmar que JWT, roles, validaciones y CRUD no sufrieron regresiones.
+
+## Liberación del Software
+
+### Pruebas de la liberación
+
+La validación se ejecuta en dos niveles: pruebas locales con `tests/check.js` y `tests/oauth.test.js`, y pruebas de integración contra el contenedor con `tests/docker-integration.test.js`. La prueba de carga `tests/load-check.js` mide 60 peticiones concurrentes y verifica que las respuestas de seguridad sigan siendo las esperadas bajo carga.
+
+### Políticas de seguridad y de cambio
+
+- `main` conserva el código fuente, las pruebas y la documentación funcional. No incluye archivos de despliegue.
+- `despliegue-docker` agrega `Dockerfile`, `.dockerignore`, las pruebas de contenedor y esta guía de liberación.
+- `.env` está en `.gitignore` y se inyecta con `--env-file`; `.env.example` solo contiene marcadores de posición.
+- `.gitignore` excluye credenciales, dependencias instaladas, evidencias, documentos e historial de trabajo.
+- `.dockerignore` excluye secretos, dependencias locales, documentación y archivos temporales del contexto de construcción.
+- Los cambios se integran desde `main` hacia `despliegue-docker` después de pasar las pruebas, de modo que la rama de liberación nunca introduce lógica de negocio paralela.
+- Las imágenes se identifican con versiones explícitas (`v1.0`, `v1.1`) y `latest` se reserva para la última versión validada.
+
+### Herramientas
+
+- Docker Desktop 4.101.0 con Docker Engine 29.10.1.
+- Imagen base `node:22-alpine`.
+- Node.js y npm para las pruebas locales.
+- `fetch` nativo de Node.js para las pruebas de integración y carga.
+
+La Unidad 3 estableció la API segura con OAuth, JWT y roles. La Unidad 4 conserva ese modelo y lo traslada a un contenedor reproducible: la separación de secretos, la validación de identidad y los permisos se comprueban otra vez dentro de la imagen publicada, no solo en el entorno local.
